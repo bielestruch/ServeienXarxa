@@ -108,7 +108,8 @@ Impressora
 
 ## Mapa conceptual i resum
 
-![alt text](image-16.png)
+
+![alt text](image-15.png)
 
 ### Ellaços:
 
