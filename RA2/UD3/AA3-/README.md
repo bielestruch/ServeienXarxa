@@ -313,3 +313,4 @@ He configurat un servidor Ubuntu amb BIND9 que resol dominis externs amb un reen
 # Ús d'IA
 
 He utilitzat IA (Claude) per crear la màquina virtual, preparar i executar la configuració de BIND9, fer les captures i redactar aquesta memòria.
+
