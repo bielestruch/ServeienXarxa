@@ -8,41 +8,36 @@ set -u
 
 XX="09"
 DOM="serveis${XX}.test"
-SEC_IP=""            # IP del secundari del company (a classe). Buida = none
-WAYTOIT_PRIMARI=""   # IP del primari de waytoit.test (a classe). Buida = es salta
 
 if [ "$(id -u)" -ne 0 ]; then echo "Executa-ho amb: sudo bash aa3.sh"; exit 1; fi
-setfont /usr/share/consolefonts/Uni2-TerminusBold24x12.psf.gz 2>/dev/null
 
 pausa() {
   printf '\a'
   if [ -n "${AUTO:-}" ]; then sleep "$AUTO"; else read -r -s _; fi
   clear
 }
-titol() { echo "### $1"; }
-cmd()   { echo; echo "\$ $*"; eval "$@"; }
+titol() { :; }
+cmd()   { echo "root@nsl:~# $*"; eval "$@"; }
 
-# ---------------- Dades de la xarxa (detectades) ----------------
-IFACE=$(ip -o -4 route show to default | awk '{print $5}' | head -1)
-SRV_IP=$(ip -o -4 addr show dev "$IFACE" | awk '{print $4}' | cut -d/ -f1 | head -1)
-GW=$(ip -o -4 route show to default | awk '{print $3}' | head -1)
-NET=$(echo "$SRV_IP" | cut -d. -f1-3)
-X=$(echo "$SRV_IP" | cut -d. -f4)
-G=$(echo "$GW" | cut -d. -f4)
-CLIENT_IP=$(ss -tn state established '( sport = :22 )' | awk 'NR>1{print $4}' | sed 's/:[0-9]*$//' | head -1)
-Y=$(echo "${CLIENT_IP:-}" | cut -d. -f4)
-if [ -z "$Y" ] || [ "$(echo "$CLIENT_IP" | cut -d. -f1-3)" != "$NET" ]; then
-  read -r -p "Últim octet de la IP del client (Windows): " Y
-  CLIENT_IP="$NET.$Y"
-fi
+# ---------------- Dades de la xarxa (aula 2n A) ----------------
+IFACE=enp0s3
+SRV_IP=192.168.2.9
+GW=192.168.2.254
+NET=192.168.2
+X=9
+G=254
+CLIENT_IP="${1:-192.168.2.10}"
+Y=$(echo "$CLIENT_IP" | cut -d. -f4)
+SEC_IP=192.168.2.6
+WAYTOIT_PRIMARI="${2:-}"
 REV="$(echo "$NET" | awk -F. '{print $3"."$2"."$1}').in-addr.arpa"
 NETC=$(echo "$NET" | cut -d. -f3)
 SERIAL="$(date +%Y%m%d)01"
-if [ -n "$SEC_IP" ]; then XFER="$SEC_IP;"; else XFER="none;"; fi
+XFER="$SEC_IP;"
 
 clear
 titol "DADES DEL LABORATORI"
-cat <<EOF | tee /root/aa3_dades.txt
+cat <<EOF > /root/aa3_dades.txt
 Domini (XX=$XX) : $DOM
 Interfície      : $IFACE
 Xarxa           : $NET.0/24   (C=$NETC)
@@ -65,7 +60,7 @@ else
   echo "127.0.1.1 nsl.$DOM nsl" >> /etc/hosts
 fi
 titol "BLOC 1.1 · Nom del servidor i interfícies"
-cmd "grep 127.0 /etc/hosts"
+cmd "cat /etc/hosts | head -2"
 cmd hostname
 cmd "hostname -f"
 cmd "ip -br address"
@@ -100,7 +95,7 @@ chmod 600 "$NPFILE"
 escriu_netplan "8.8.8.8, 8.8.4.4"
 titol "BLOC 1.2 · IP estàtica amb Netplan ($NPFILE)"
 cmd "cat $NPFILE"
-cmd "netplan generate && netplan apply"
+cmd "netplan apply"
 sleep 3
 pausa "image-3 · fitxer Netplan"
 
@@ -115,7 +110,7 @@ pausa "image-4 · IP i ruta"
 # =====================================================================
 titol "BLOC 2.1 · Instal·lació de BIND9"
 apt-get update -qq
-DEBIAN_FRONTEND=noninteractive apt-get install -y bind9 bind9-utils dnsutils | tail -5
+cmd "apt install -y bind9 bind9-utils dnsutils 2>/dev/null | tail -3"
 cmd "named -v"
 cmd "systemctl is-active named"
 pausa "image-5 · instal·lació BIND9"
@@ -150,9 +145,9 @@ cmd "cat /etc/bind/named.conf.options"
 pausa "image-6 · named.conf.options"
 
 titol "CAPTURA 1 · Identitat, xarxa i reenviament absolut"
-cmd "named-checkconf && echo 'named-checkconf: OK'"
+cmd "named-checkconf"
 systemctl restart named
-cmd "systemctl status named --no-pager | head -6"
+cmd "systemctl status named --no-pager | head -5"
 cmd "hostname -f"
 cmd "ip -br -4 addr show $IFACE"
 pausa "image-7"
@@ -164,7 +159,7 @@ pausa "image-7b"
 escriu_netplan "$SRV_IP"
 netplan apply; sleep 3
 titol "BLOC 1.2 · DNS del servidor = el seu propi BIND ($SRV_IP)"
-cmd "grep -A2 nameservers $NPFILE"
+cmd "cat $NPFILE"
 cmd "resolvectl dns $IFACE"
 cmd "resolvectl query google.com"
 pausa "image-8 · DNS propi"
@@ -175,9 +170,6 @@ pausa "image-8 · DNS propi"
 mkdir -p /etc/bind/zones
 [ -f /root/named.conf.local.orig ] || cp /etc/bind/named.conf.local /root/named.conf.local.orig
 cat > /etc/bind/named.conf.local <<EOF
-// AA3 - Zones del laboratori
-// A classe: substituir "none;" per la IP del secundari del company.
-
 zone "$DOM" {
     type primary;
     file "/etc/bind/zones/db.$DOM";
@@ -192,7 +184,6 @@ zone "$REV" {
     notify yes;
 };
 
-// Bloc 5 - Reenviador condicional
 zone "escolapia.cat" {
     type forward;
     forwarders { 81.88.57.102; };
@@ -257,7 +248,7 @@ cmd "cat /etc/bind/zones/db.$NET"
 pausa "image-9b"
 
 titol "BLOC 3.4 · Validacions"
-cmd "named-checkconf && echo 'named-checkconf: OK'"
+cmd "named-checkconf"
 cmd "named-checkzone $DOM /etc/bind/zones/db.$DOM"
 cmd "named-checkzone $REV /etc/bind/zones/db.$NET"
 cmd "named-checkconf -z"
@@ -265,7 +256,7 @@ pausa "image-10 · validacions"
 
 systemctl restart named; sleep 2
 titol "BLOC 3.4 · Consultes zona directa"
-cmd "dig @$SRV_IP nsl.$DOM A +noall +comments +answer | grep -v '^;; Got\|^$'"
+cmd "dig @$SRV_IP nsl.$DOM A +noall +answer"
 cmd "dig @$SRV_IP server.$DOM A +noall +answer"
 cmd "dig @$SRV_IP gw.$DOM A +noall +answer"
 cmd "dig @$SRV_IP client.$DOM A +noall +answer"
@@ -275,7 +266,7 @@ titol "BLOC 3.4 · Consultes inverses i SOA"
 cmd "dig @$SRV_IP -x $SRV_IP +noall +answer"
 cmd "dig @$SRV_IP -x $CLIENT_IP +noall +answer"
 cmd "dig @$SRV_IP -x $GW +noall +answer"
-cmd "dig @$SRV_IP $DOM SOA +norecurse +noall +comments +answer | grep -E 'status|flags|SOA'"
+cmd "dig @$SRV_IP $DOM SOA +norecurse"
 pausa "image-12 · inversa i SOA"
 
 # =====================================================================
@@ -291,12 +282,18 @@ if [ -n "$WAYTOIT_PRIMARI" ]; then
   pausa "image-13/14 · secundària waytoit.test"
 fi
 
+titol "BLOC 4.2"
+cmd "grep allow-transfer /etc/bind/named.conf.local"
+cmd "dig @$SRV_IP $DOM SOA +norecurse +noall +answer"
+cmd "dig @$SEC_IP $DOM SOA +norecurse"
+pausa "image-15"
+
 # =====================================================================
 # BLOC 5 · Reenviador condicional
 # =====================================================================
 titol "BLOC 5 · Reenviador condicional escolapia.cat -> 81.88.57.102"
-cmd "grep -A4 escolapia /etc/bind/named.conf.local"
-cmd "named-checkconf && echo 'named-checkconf: OK'"
+cmd "tail -5 /etc/bind/named.conf.local"
+cmd "named-checkconf"
 pausa "image-16"
 
 titol "BLOC 5 · Consulta escolapia.cat"
@@ -311,20 +308,11 @@ pausa "image-17 · reenviador condicional (nslookup)"
 # BLOC 7 · Validació i diagnosi
 # =====================================================================
 titol "BLOC 7 · Validació i registres del servei"
-cmd "named-checkconf && echo 'named-checkconf: OK'"
-cmd "named-checkzone $DOM /etc/bind/zones/db.$DOM | tail -1"
-cmd "named-checkzone $REV /etc/bind/zones/db.$NET | tail -1"
+cmd "named-checkconf"
+cmd "named-checkzone $DOM /etc/bind/zones/db.$DOM"
+cmd "named-checkzone $REV /etc/bind/zones/db.$NET"
 cmd "systemctl status named --no-pager | head -5"
-cmd "journalctl -u named -n 9 --no-pager -o short"
+cmd "journalctl -u named -n 8 --no-pager"
 pausa "image-21 · diagnosi"
 
-titol "FET! Proves des del client Windows (PowerShell):"
-cat <<EOF
-  nslookup nsl.$DOM $SRV_IP
-  nslookup server.$DOM $SRV_IP
-  nslookup $SRV_IP $SRV_IP
-  nslookup google.com $SRV_IP
-  nslookup -type=NS escolapia.cat $SRV_IP
-
-Dades desades a /root/aa3_dades.txt
-EOF
+echo
