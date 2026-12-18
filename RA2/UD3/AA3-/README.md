@@ -9,14 +9,23 @@ La pràctica l'he fet a l'aula, a la xarxa 192.168.2.0/24. La prova d'escolapia.
 
 ## Bloc 0. Màquines virtuals
 
-He fet una màquina virtual a VirtualBox que es diu AA3-DNS-Server:
+He fet servir dues màquines virtuals a VirtualBox.
+
+Servidor (AA3-DNS-Server):
 
 - Ubuntu Server 24.04.5
 - 4 GB de RAM, 2 CPU i 25 GB de disc
 - Adaptador pont amb la targeta de l'ordinador de l'aula
 - Usuari biel i OpenSSH instal·lat
 
-Amb l'adaptador pont la màquina està a la mateixa xarxa que els altres ordinadors de la classe.
+Client (Zorin):
+
+- Zorin OS
+- Adaptador 1 en pont amb la targeta de l'ordinador de l'aula
+- Adaptador 2 en només amfitrió
+- Usuari biel_estruch
+
+Amb l'adaptador pont les dues màquines
 
 ---
 
