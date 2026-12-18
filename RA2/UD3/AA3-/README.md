@@ -1,7 +1,7 @@
 # AA3 - Servidor DNS amb BIND9 a Linux
 
 
-La pràctica l'he fet a l'aula, a la xarxa 192.168.2.0/24. La prova d'escolapia.cat (bloc 5) també l'he fet a casa perquè a l'escola no funciona.
+La pràctica l'he fet a l'aula, a la xarxa 192.168.2.0/24. (bloc 5) també l'he fet a casa perquè a l'escola no funciona.
 
 
 
